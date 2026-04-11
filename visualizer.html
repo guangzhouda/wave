@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>灵动岛节拍流体可视化</title>
+    <style>
+        :root{--bg:#040914;--bg2:#081423;--panel:rgba(8,16,28,.74);--line:rgba(130,210,255,.14);--text:#f2f7ff;--muted:#8da8bd;--cyan:#7de6ff;--accent:#ff9f67;--ok:#8cf2b9;--bad:#ff8080}
+        *{box-sizing:border-box}
+        html,body{margin:0;min-height:100%}
+        body{font-family:"SF Pro Display","Segoe UI Variable","PingFang SC",sans-serif;color:var(--text);background:radial-gradient(circle at top,rgba(56,126,198,.18),transparent 26%),radial-gradient(circle at 85% 10%,rgba(255,159,103,.15),transparent 18%),linear-gradient(180deg,var(--bg2),var(--bg) 42%,#02050d);overflow-x:hidden}
+        body::before,body::after{content:"";position:fixed;border-radius:50%;pointer-events:none;z-index:0}
+        body::before{left:-14vw;top:-16vw;width:48vw;height:48vw;background:radial-gradient(circle,rgba(65,170,255,.14),transparent 70%);filter:blur(12px)}
+        body::after{right:-16vw;bottom:-12vw;width:42vw;height:42vw;background:radial-gradient(circle,rgba(255,159,103,.12),transparent 70%);filter:blur(16px)}
+        audio{display:none}
+        .page{position:relative;z-index:1;width:min(1080px,calc(100% - 28px));margin:0 auto;padding:36px 0 48px}
+        .hero{display:grid;gap:10px;margin-bottom:24px}
+        .eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:rgba(242,247,255,.78)}
+        .eyebrow::before{content:"";width:42px;height:1px;background:linear-gradient(90deg,rgba(125,230,255,.08),rgba(125,230,255,.8))}
+        h1{margin:0;font-size:clamp(2rem,4vw,3.4rem);line-height:1.02;letter-spacing:-.04em;max-width:10ch}
+        .hero p{margin:0;max-width:760px;color:var(--muted);line-height:1.7;font-size:15px}
+        .hero strong{color:rgba(255,255,255,.92)}
+        .phone{width:min(680px,100%);margin:0 auto 14px;padding:34px 20px 16px;border-radius:34px;background:linear-gradient(180deg,rgba(255,255,255,.05),transparent 34%),rgba(8,16,28,.46);border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 24px 58px rgba(0,0,0,.42);position:relative;overflow:hidden}
+        .phone::before{content:"";position:absolute;inset:-20%;background:radial-gradient(circle at center,rgba(125,230,255,.14),transparent 28%),radial-gradient(circle at center,rgba(55,183,255,.1),transparent 42%);filter:blur(30px)}
+        .phone::after{content:"";position:absolute;left:20%;right:20%;top:16px;height:12px;border-radius:999px;background:rgba(255,255,255,.06)}
+        .island{position:relative;width:min(560px,100%);height:clamp(188px,34vw,250px);margin:0 auto;border-radius:46px;background:radial-gradient(circle at 50% 32%,rgba(125,230,255,.12),transparent 38%),linear-gradient(180deg,rgba(255,255,255,.03),rgba(2,6,14,.92));border:1px solid rgba(255,255,255,.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 -24px 60px rgba(0,0,0,.28),0 24px 50px rgba(0,0,0,.34);overflow:hidden}
+        .island::before{content:"";position:absolute;inset:20% 8% auto;height:46%;border-radius:999px;background:radial-gradient(circle at center,rgba(255,255,255,.09),transparent 62%);mix-blend-mode:screen}
+        canvas{display:block;width:100%;height:100%}
+        .overlay{position:absolute;inset:14px 16px auto;display:flex;justify-content:space-between;gap:10px;pointer-events:none}
+        .pill{padding:9px 12px;border-radius:16px;background:rgba(4,11,20,.52);border:1px solid rgba(255,255,255,.06);backdrop-filter:blur(12px)}
+        .pill span{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:rgba(141,168,189,.9);margin-bottom:4px}
+        .pill strong{font-size:14px}
+        .note{text-align:center;color:var(--muted);line-height:1.7;font-size:14px;max-width:740px;margin:0 auto 22px}
+        .grid{display:grid;grid-template-columns:minmax(320px,1.05fr) minmax(280px,.95fr);gap:16px}
+        .panel{padding:20px;border-radius:24px;background:linear-gradient(180deg,rgba(255,255,255,.04),transparent 24%),var(--panel);border:1px solid var(--line);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 18px 40px rgba(0,0,0,.28);position:relative;overflow:hidden}
+        .panel::before{content:"";position:absolute;right:-20%;top:-42%;width:46%;height:80%;border-radius:50%;background:radial-gradient(circle,rgba(125,230,255,.12),transparent 72%);filter:blur(18px)}
+        .head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-bottom:16px}
+        .head h2{margin:0;font-size:20px;letter-spacing:-.03em}
+        .head p{margin:0;max-width:28ch;text-align:right;color:var(--muted);font-size:13px;line-height:1.6}
+        .buttons{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+        button{appearance:none;border:0;border-radius:16px;padding:13px 18px;font:inherit;color:var(--text);cursor:pointer;transition:transform .18s ease,opacity .18s ease,box-shadow .18s ease}
+        button:hover{transform:translateY(-1px)}
+        button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+        .primary{background:linear-gradient(135deg,rgba(55,183,255,.94),rgba(125,230,255,.8));box-shadow:0 14px 28px rgba(55,183,255,.22)}
+        .ghost{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+        .field{display:grid;gap:8px;margin-bottom:14px}
+        .field label,.slider-head{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:rgba(242,247,255,.92)}
+        .field small,.slider-head span:last-child{color:var(--muted);font-size:12px}
+        input[type=file]{width:100%;padding:12px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:rgba(3,10,18,.72);color:var(--muted);font:inherit}
+        input[type=range]{appearance:none;width:100%;height:7px;border-radius:999px;background:linear-gradient(90deg,rgba(125,230,255,.42),rgba(255,159,103,.24));outline:none}
+        input[type=range]::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(125,230,255,.16);cursor:pointer}
+        .status{display:grid;grid-template-columns:1.2fr .8fr;gap:12px;margin-bottom:16px}
+        .box,.chips{padding:14px 16px;border-radius:18px;background:rgba(5,12,22,.58);border:1px solid rgba(255,255,255,.06)}
+        .box strong,.chip strong{display:block;font-size:15px;margin-bottom:4px}
+        .box span,.chip span{color:var(--muted);font-size:12px;line-height:1.5}
+        .chips{display:grid;gap:10px}
+        .chip{display:flex;justify-content:space-between;gap:10px;align-items:center}
+        .value{display:inline-flex;align-items:center;gap:8px;font-weight:600}
+        .dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.2);box-shadow:0 0 0 rgba(255,159,103,0);transition:transform .12s ease,background .12s ease,box-shadow .12s ease}
+        .plot{height:180px;border-radius:20px;background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 22%),rgba(2,8,16,.9);border:1px solid rgba(255,255,255,.06);overflow:hidden;margin-bottom:16px}
+        .metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+        .metric{padding:13px 14px;border-radius:18px;background:rgba(5,12,22,.6);border:1px solid rgba(255,255,255,.05)}
+        .metric label{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
+        .metric strong{font-size:20px;letter-spacing:-.03em}
+        .metric .small{font-size:15px}
+        .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:14px;color:var(--muted);font-size:12px}
+        .legend span{display:inline-flex;align-items:center;gap:8px}
+        .legend i{width:20px;height:2px;border-radius:999px;display:inline-block}
+        .low{background:#89f0c7}.mid{background:#7de6ff}.high{background:#ffb07d}.onset{background:rgba(255,255,255,.75)}
+        .systems{margin-top:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+        .sys{padding:16px 18px;border-radius:22px;background:rgba(5,12,22,.56);border:1px solid rgba(255,255,255,.06)}
+        .sys h3{margin:0 0 8px;font-size:16px;letter-spacing:-.02em}
+        .sys p{margin:0;color:var(--muted);font-size:13px;line-height:1.7}
+        .ok{color:var(--ok)}.warn{color:var(--accent)}.bad{color:var(--bad)}
+        @media(max-width:900px){.grid,.systems{grid-template-columns:1fr}.head p{text-align:left}}
+        @media(max-width:720px){.page{width:min(100% - 18px,1080px);padding-top:24px}.phone{padding:28px 14px 14px;border-radius:28px}.island{height:190px;border-radius:34px}.overlay{inset:12px 12px auto}.status{grid-template-columns:1fr}}
+        @media(max-width:560px){.buttons,.metrics{display:grid;grid-template-columns:1fr}.pill strong{font-size:13px}}
+    </style>
+</head>
+<body>
+    <audio id="audio" preload="auto"></audio>
+    <main class="page">
+        <section class="hero">
+            <span class="eyebrow">Dynamic Island Rhythm System</span>
+            <h1>节拍驱动的灵动岛流体波形</h1>
+            <p>这次不再画柱状频谱，而是把 <strong>低频节拍</strong>、<strong>中频主体能量</strong> 和 <strong>高频边缘细节</strong> 送进同一套形状生成系统，再用弹簧阻尼和相位扰动把它变成更接近灵动岛气质的连续波面。</p>
+        </section>
+
+        <section class="phone">
+            <div class="island">
+                <canvas id="island"></canvas>
+                <div class="overlay">
+                    <div class="pill"><span>模式</span><strong id="modeLabel">待机呼吸</strong></div>
+                    <div class="pill"><span>节拍状态</span><strong id="beatText">Idle</strong></div>
+                </div>
+            </div>
+        </section>
+        <p class="note">低频只负责整体起伏，中频负责抬高中心轮廓，高频只在边缘制造轻微抖动。画面的“像不像”主要取决于基础模板、惯性系统和相位流动，而不是 FFT 柱子数量。</p>
+
+        <section class="grid">
+            <section class="panel">
+                <div class="head">
+                    <h2>控制面板</h2>
+                    <p>支持内置节拍演示和本地音频文件，默认保持待机呼吸而不是完全静止。</p>
+                </div>
+                <div class="buttons">
+                    <button class="primary" id="demoBtn" type="button">播放内置节拍</button>
+                    <button class="ghost" id="stopBtn" type="button">停止并回到待机</button>
+                </div>
+                <div class="field">
+                    <label for="audioFile"><span>本地音频文件</span><small>推荐节奏感明显的音乐片段</small></label>
+                    <input type="file" id="audioFile" accept="audio/*">
+                </div>
+                <div class="status">
+                    <div class="box">
+                        <strong id="statusText" class="warn">待机呼吸中</strong>
+                        <span id="statusDetail">画面会保持轻微呼吸，启动演示或选择本地音频后会切换到节拍驱动模式。</span>
+                    </div>
+                    <div class="chips">
+                        <div class="chip">
+                            <div><strong>当前 BPM</strong><span>由最近节拍间隔估计</span></div>
+                            <div class="value" id="bpmValue">--</div>
+                        </div>
+                        <div class="chip">
+                            <div><strong>节拍指示</strong><span>低频 onset 触发</span></div>
+                            <div class="value"><span class="dot" id="beatDot"></span><span id="beatLevel">0.00</span></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="field"><div class="slider-head"><span>节拍敏感度</span><span id="beatSensitivityOut">0.11</span></div><input type="range" id="beatSensitivity" min="0.02" max="0.28" step="0.01" value="0.11"></div>
+                <div class="field"><div class="slider-head"><span>流体相位强度</span><span id="fluidOut">0.72</span></div><input type="range" id="fluid" min="0.10" max="1.20" step="0.01" value="0.72"></div>
+                <div class="field"><div class="slider-head"><span>边缘细节强度</span><span id="edgeOut">0.58</span></div><input type="range" id="edge" min="0.05" max="1.10" step="0.01" value="0.58"></div>
+                <div class="field"><div class="slider-head"><span>镜像平衡</span><span id="mirrorOut">0.92</span></div><input type="range" id="mirror" min="0.70" max="1.03" step="0.01" value="0.92"></div>
+            </section>
+
+            <section class="panel">
+                <div class="head">
+                    <h2>频带分析</h2>
+                    <p>历史曲线展示低频、中频、高频和 onset 触发，便于直接看节拍是否在正确驱动形状。</p>
+                </div>
+                <div class="plot"><canvas id="analysis"></canvas></div>
+                <div class="metrics">
+                    <div class="metric"><label>低频能量</label><strong id="lowValue">0.00</strong></div>
+                    <div class="metric"><label>中频能量</label><strong id="midValue">0.00</strong></div>
+                    <div class="metric"><label>高频能量</label><strong id="highValue">0.00</strong></div>
+                    <div class="metric"><label>Onset 强度</label><strong id="onsetValue">0.00</strong></div>
+                    <div class="metric"><label>音频上下文</label><strong class="small" id="ctxValue">未初始化</strong></div>
+                    <div class="metric"><label>采样率</label><strong class="small" id="rateValue">--</strong></div>
+                </div>
+                <div class="legend">
+                    <span><i class="low"></i>低频 / Beat</span>
+                    <span><i class="mid"></i>中频 / Body</span>
+                    <span><i class="high"></i>高频 / Edge</span>
+                    <span><i class="onset"></i>Onset / Trigger</span>
+                </div>
+            </section>
+        </section>
+
+        <section class="systems">
+            <article class="sys"><h3>1. 节拍包络</h3><p>使用低频能量相对近期均值的突变作为 onset。触发后不会直接把曲线放大，而是先进入逐帧衰减的 beat envelope。</p></article>
+            <article class="sys"><h3>2. 空间模板</h3><p>用中心高、两侧收的高斯模板做形状骨架，再让中频抬高中心、低频扩展肩部，这样波形稳定且更接近灵动岛轮廓。</p></article>
+            <article class="sys"><h3>3. 流体与惯性</h3><p>每个采样点都用弹簧阻尼跟随目标值，再叠加相位扰动和边缘高频细节，避免“上下抖”，转而产生连贯的流动感。</p></article>
+        </section>
+    </main>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const $ = (id) => document.getElementById(id);
+            const refs = {
+                audio: $('audio'), island: $('island'), analysis: $('analysis'),
+                demoBtn: $('demoBtn'), stopBtn: $('stopBtn'), audioFile: $('audioFile'),
+                modeLabel: $('modeLabel'), beatText: $('beatText'), statusText: $('statusText'), statusDetail: $('statusDetail'),
+                bpmValue: $('bpmValue'), beatDot: $('beatDot'), beatLevel: $('beatLevel'),
+                beatSensitivity: $('beatSensitivity'), fluid: $('fluid'), edge: $('edge'), mirror: $('mirror'),
+                beatSensitivityOut: $('beatSensitivityOut'), fluidOut: $('fluidOut'), edgeOut: $('edgeOut'), mirrorOut: $('mirrorOut'),
+                lowValue: $('lowValue'), midValue: $('midValue'), highValue: $('highValue'), onsetValue: $('onsetValue'),
+                ctxValue: $('ctxValue'), rateValue: $('rateValue')
+            };
+            const ictx = refs.island.getContext('2d');
+            const actx = refs.analysis.getContext('2d');
+            const points = Array.from({ length: 88 }, () => ({ up: 0, uv: 0, down: 0, dv: 0 }));
+            const history = { lowRaw: Array(24).fill(0.05), beats: [], low: Array(160).fill(0.05), mid: Array(160).fill(0.04), high: Array(160).fill(0.03), onset: Array(160).fill(0) };
+            const state = { ac: null, analyser: null, gain: null, media: null, freq: null, fileUrl: null, demoTimer: 0, mode: 'idle', low: 0.05, mid: 0.04, high: 0.03, onset: 0, beat: 0, phase: 0, phase2: 0, idle: 0, lastFrame: performance.now(), lastBeatAt: 0 };
+
+            const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
+            const lerp = (a, b, t) => a + (b - a) * t;
+            const avg = (arr) => arr.reduce((s, v) => s + v, 0) / arr.length;
+            const push = (arr, value, max) => { arr.push(value); if (arr.length > max) arr.shift(); };
+
+            function syncCanvas(canvas, ctx) {
+                const r = canvas.getBoundingClientRect();
+                const dpr = window.devicePixelRatio || 1;
+                const w = Math.max(1, Math.round(r.width * dpr));
+                const h = Math.max(1, Math.round(r.height * dpr));
+                if (canvas.width !== w || canvas.height !== h) {
+                    canvas.width = w;
+                    canvas.height = h;
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                }
+            }
+
+            function setStatus(title, detail, cls) {
+                refs.statusText.textContent = title;
+                refs.statusDetail.textContent = detail;
+                refs.statusText.className = cls;
+            }
+
+            function updateSliders() {
+                refs.beatSensitivityOut.textContent = Number(refs.beatSensitivity.value).toFixed(2);
+                refs.fluidOut.textContent = Number(refs.fluid.value).toFixed(2);
+                refs.edgeOut.textContent = Number(refs.edge.value).toFixed(2);
+                refs.mirrorOut.textContent = Number(refs.mirror.value).toFixed(2);
+            }
+
+            function ensureAudio() {
+                if (state.ac) return;
+                state.ac = new (window.AudioContext || window.webkitAudioContext)();
+                state.analyser = state.ac.createAnalyser();
+                state.gain = state.ac.createGain();
+                state.analyser.fftSize = 2048;
+                state.analyser.smoothingTimeConstant = 0.82;
+                state.gain.gain.value = 0.92;
+                state.gain.connect(state.analyser);
+                state.analyser.connect(state.ac.destination);
+                state.freq = new Uint8Array(state.analyser.frequencyBinCount);
+                refs.ctxValue.textContent = '已就绪';
+                refs.rateValue.textContent = `${state.ac.sampleRate} Hz`;
+            }
+
+            async function activateAudio() {
+                ensureAudio();
+                if (state.ac.state === 'suspended') {
+                    await state.ac.resume();
+                }
+            }
+
+            function ensureMedia() {
+                if (!state.media) {
+                    state.media = state.ac.createMediaElementSource(refs.audio);
+                    state.media.connect(state.gain);
+                }
+            }
+
+            function tone(now, options) {
+                const osc = state.ac.createOscillator();
+                const gain = state.ac.createGain();
+                const pan = state.ac.createStereoPanner();
+                osc.type = options.type || 'triangle';
+                osc.frequency.setValueAtTime(options.freq, now);
+                gain.gain.setValueAtTime(0.0001, now);
+                gain.gain.exponentialRampToValueAtTime(options.gain, now + (options.attack || 0.01));
+                gain.gain.exponentialRampToValueAtTime(0.0001, now + options.duration);
+                pan.pan.value = options.pan || 0;
+                osc.connect(gain);
+                gain.connect(pan);
+                pan.connect(state.gain);
+                if (options.to) {
+                    osc.frequency.exponentialRampToValueAtTime(options.to, now + options.duration * 0.85);
+                }
+                osc.start(now);
+                osc.stop(now + options.duration + 0.04);
+            }
+
+            function kick(now, s) {
+                tone(now, { freq: 152, to: 38, duration: 0.26, gain: 0.9 * s, type: 'sine', attack: 0.005 });
+                tone(now, { freq: 620, to: 92, duration: 0.09, gain: 0.07 * s, type: 'triangle', attack: 0.003 });
+            }
+
+            function snare(now, s) {
+                tone(now, { freq: 260, to: 180, duration: 0.16, gain: 0.11 * s, type: 'square', attack: 0.004, pan: -0.08 });
+                tone(now, { freq: 2200, to: 800, duration: 0.08, gain: 0.045 * s, type: 'sawtooth', attack: 0.002, pan: 0.08 });
+            }
+
+            function hat(now, s) {
+                tone(now, { freq: 3200, to: 1800, duration: 0.05, gain: 0.022 * s, type: 'square', attack: 0.001, pan: 0.16 });
+            }
+
+            function pad(now, f, s, pan) {
+                tone(now, { freq: f, to: f * 1.015, duration: 0.42, gain: 0.035 * s, type: 'triangle', attack: 0.02, pan });
+                tone(now, { freq: f * 2, to: f * 2.03, duration: 0.34, gain: 0.014 * s, type: 'triangle', attack: 0.018, pan: pan * -0.5 });
+            }
+
+            function demoStep(step) {
+                const now = state.ac.currentTime;
+                const k = [1, 0, 0, 0, 0.65, 0, 0, 0.35, 1, 0, 0, 0, 0.78, 0, 0.18, 0];
+                const s = [0, 0, 0, 0, 0.62, 0, 0, 0, 0, 0, 0, 0, 0.68, 0, 0, 0];
+                const h = [0.18, 0.12, 0.22, 0.12, 0.2, 0.12, 0.26, 0.12, 0.18, 0.12, 0.24, 0.12, 0.2, 0.12, 0.3, 0.12];
+                const notes = [220, 261.63, 293.66, 329.63];
+                if (k[step] > 0) kick(now, k[step]);
+                if (s[step] > 0) snare(now, s[step]);
+                if (h[step] > 0) hat(now, h[step]);
+                if (step % 4 === 0) {
+                    const n = notes[(step / 4) % notes.length];
+                    pad(now, n, 1, -0.16);
+                    pad(now + 0.02, n * 1.5, 0.75, 0.16);
+                }
+            }
+
+            function stopPlayback(keepStatus) {
+                if (state.demoTimer) {
+                    clearInterval(state.demoTimer);
+                    state.demoTimer = 0;
+                }
+                if (!refs.audio.paused) {
+                    refs.audio.pause();
+                }
+                refs.audio.removeAttribute('src');
+                refs.audio.load();
+                if (state.fileUrl) {
+                    URL.revokeObjectURL(state.fileUrl);
+                    state.fileUrl = null;
+                }
+                state.mode = 'idle';
+                refs.modeLabel.textContent = '待机呼吸';
+                if (!keepStatus) {
+                    setStatus('待机呼吸中', '画面保持轻微呼吸，可再次启动内置节拍或选择本地音频。', 'warn');
+                }
+            }
+
+            async function startDemo() {
+                await activateAudio();
+                stopPlayback(true);
+                state.mode = 'demo';
+                refs.modeLabel.textContent = '内置节拍';
+                setStatus('内置节拍已启动', '使用合成鼓点和铺底音色做演示，方便直接观察节拍驱动效果。', 'ok');
+                const bpm = 116;
+                const stepMs = 60000 / bpm / 4;
+                let step = 0;
+                demoStep(step);
+                step = (step + 1) % 16;
+                state.demoTimer = window.setInterval(() => {
+                    demoStep(step);
+                    step = (step + 1) % 16;
+                }, stepMs);
+            }
+
+            async function startFile(file) {
+                await activateAudio();
+                stopPlayback(true);
+                ensureMedia();
+                if (state.fileUrl) {
+                    URL.revokeObjectURL(state.fileUrl);
+                }
+                state.fileUrl = URL.createObjectURL(file);
+                refs.audio.src = state.fileUrl;
+                refs.audio.currentTime = 0;
+                try {
+                    await refs.audio.play();
+                    state.mode = 'file';
+                    refs.modeLabel.textContent = '本地音频';
+                    setStatus(`正在播放 ${file.name}`, '文件会通过同一条音频分析链路驱动流体曲线。', 'ok');
+                } catch (error) {
+                    state.mode = 'idle';
+                    refs.modeLabel.textContent = '待机呼吸';
+                    setStatus('音频播放失败', '浏览器拒绝了自动播放或文件解码失败，请重新选择文件。', 'bad');
+                    console.error(error);
+                }
+            }
+
+            function idleFeatures(now) {
+                return {
+                    low: 0.05 + 0.018 * (0.5 + 0.5 * Math.sin(now * 0.0012)),
+                    mid: 0.04 + 0.02 * (0.5 + 0.5 * Math.sin(now * 0.0011 + 1.3)),
+                    high: 0.025 + 0.012 * (0.5 + 0.5 * Math.sin(now * 0.0017 + 2.1))
+                };
+            }
+
+            function band(minHz, maxHz) {
+                const nyquist = state.ac.sampleRate / 2;
+                const bins = state.analyser.frequencyBinCount;
+                const from = clamp(Math.floor(minHz / nyquist * bins), 0, bins - 1);
+                const to = clamp(Math.ceil(maxHz / nyquist * bins), from, bins - 1);
+                let sum = 0;
+                for (let i = from; i <= to; i += 1) sum += state.freq[i];
+                return sum / Math.max(1, to - from + 1) / 255;
+            }
+
+            function registerBeat(now) {
+                state.beat = 1;
+                state.lastBeatAt = now;
+                push(history.beats, now, 10);
+                if (history.beats.length >= 2) {
+                    let sum = 0;
+                    for (let i = 1; i < history.beats.length; i += 1) sum += history.beats[i] - history.beats[i - 1];
+                    refs.bpmValue.textContent = String(clamp(Math.round(60000 / (sum / (history.beats.length - 1))), 40, 220));
+                }
+            }
+
+            function readFeatures(now) {
+                let rawLow;
+                let rawMid;
+                let rawHigh;
+                if (state.ac && state.analyser && state.mode !== 'idle') {
+                    state.analyser.getByteFrequencyData(state.freq);
+                    rawLow = band(24, 180);
+                    rawMid = band(180, 1800);
+                    rawHigh = band(1800, 7600);
+                } else {
+                    const idle = idleFeatures(now);
+                    rawLow = idle.low;
+                    rawMid = idle.mid;
+                    rawHigh = idle.high;
+                }
+                const onset = Math.max(0, rawLow - avg(history.lowRaw));
+                const threshold = Number(refs.beatSensitivity.value);
+                push(history.lowRaw, rawLow, 24);
+                if (onset > threshold && now - state.lastBeatAt > 180) registerBeat(now);
+                state.beat *= 0.926;
+                state.low = lerp(state.low, rawLow, 0.14);
+                state.mid = lerp(state.mid, rawMid, 0.14);
+                state.high = lerp(state.high, rawHigh, 0.16);
+                state.onset = lerp(state.onset, onset, 0.22);
+                push(history.low, state.low, 160);
+                push(history.mid, state.mid, 160);
+                push(history.high, state.high, 160);
+                push(history.onset, state.onset, 160);
+                return { low: state.low, mid: state.mid, high: state.high, onset: state.onset, beat: state.beat };
+            }
+
+            function trace(ctx, pts, move) {
+                if (!pts.length) return;
+                if (move) ctx.moveTo(pts[0].x, pts[0].y);
+                else ctx.lineTo(pts[0].x, pts[0].y);
+                for (let i = 0; i < pts.length - 1; i += 1) {
+                    const c = pts[i];
+                    const n = pts[i + 1];
+                    ctx.quadraticCurveTo(c.x, c.y, (c.x + n.x) / 2, (c.y + n.y) / 2);
+                }
+                ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+            }
+
+            function blob(ctx, top, bottom) {
+                ctx.beginPath();
+                trace(ctx, top, true);
+                trace(ctx, [...bottom].reverse(), false);
+                ctx.closePath();
+            }
+
+            function shape(features, dt) {
+                const w = refs.island.getBoundingClientRect().width;
+                const h = refs.island.getBoundingClientRect().height;
+                const fluid = Number(refs.fluid.value);
+                const edge = Number(refs.edge.value);
+                const mirror = Number(refs.mirror.value);
+                const cy = h * 0.52;
+                const pad = w * 0.075;
+                const span = Math.max(1, w - pad * 2);
+                const top = [];
+                const bottom = [];
+                state.phase += dt * (2.2 + fluid * 2.8 + features.mid * 1.9);
+                state.phase2 += dt * (3.8 + edge * 5.4 + features.high * 5.8);
+                state.idle += dt * 0.8;
+                for (let i = 0; i < points.length; i += 1) {
+                    const p = points[i];
+                    const r = i / (points.length - 1);
+                    const x = r * 2 - 1;
+                    const base = Math.exp(-x * x * 2.7);
+                    const shoulder = Math.exp(-Math.pow(Math.abs(x) - 0.56, 2) * 18);
+                    const edgeMask = Math.pow(Math.abs(x), 1.25);
+                    const body = base * (26 + features.mid * 84) * (1 + features.beat * 0.82);
+                    const shoulderLift = shoulder * (7 + features.low * 34) * (0.55 + features.beat * 0.74);
+                    const breath = base * (4 + 5 * (0.5 + 0.5 * Math.sin(state.idle + r * 2.3)));
+                    const flow = Math.sin(r * 10.5 + state.phase) * fluid * (2.2 + features.mid * 10.5) * (0.38 + base * 0.9);
+                    const shimmer = Math.sin(r * 26 - state.phase2) * edge * (1.4 + features.high * 9.5) * edgeMask;
+                    const micro = Math.sin(r * 16.5 + state.phase2 * 0.72) * fluid * (0.8 + features.high * 3.4) * (0.25 + shoulder);
+                    const targetUp = 12 + breath + body + shoulderLift + flow + shimmer + micro;
+                    const targetDown = targetUp * mirror * (0.96 + 0.04 * Math.sin(state.phase2 * 0.42 + r * 3.2));
+                    const k = 0.09 + features.beat * 0.045 + features.mid * 0.03;
+                    const d = clamp(0.72 - features.high * 0.04 + edge * 0.01, 0.64, 0.82);
+                    p.uv += (targetUp - p.up) * k;
+                    p.uv *= d;
+                    p.up += p.uv;
+                    p.dv += (targetDown - p.down) * (k * 0.92);
+                    p.dv *= d;
+                    p.down += p.dv;
+                    const px = pad + span * r;
+                    top.push({ x: px, y: cy - p.up });
+                    bottom.push({ x: px, y: cy + p.down });
+                }
+                return { top, bottom, w, h, cy };
+            }
+
+            function drawIslandFrame(s, f) {
+                ictx.clearRect(0, 0, s.w, s.h);
+                ictx.save();
+                ictx.strokeStyle = 'rgba(255,255,255,.05)';
+                ictx.lineWidth = 1;
+                ictx.beginPath();
+                ictx.moveTo(s.w * 0.08, s.cy);
+                ictx.lineTo(s.w * 0.92, s.cy);
+                ictx.stroke();
+                ictx.restore();
+                ictx.save();
+                ictx.filter = `blur(${18 + f.beat * 14}px)`;
+                ictx.globalAlpha = 0.16 + f.mid * 0.18;
+                ictx.fillStyle = 'rgba(96,220,255,.95)';
+                blob(ictx, s.top, s.bottom);
+                ictx.fill();
+                ictx.restore();
+                ictx.save();
+                const g = ictx.createLinearGradient(0, s.cy - 110, 0, s.cy + 120);
+                g.addColorStop(0, 'rgba(255,255,255,.88)');
+                g.addColorStop(0.32, `rgba(136,239,255,${0.68 + f.mid * 0.18})`);
+                g.addColorStop(0.7, `rgba(44,150,235,${0.38 + f.beat * 0.16})`);
+                g.addColorStop(1, 'rgba(4,20,38,.18)');
+                ictx.fillStyle = g;
+                blob(ictx, s.top, s.bottom);
+                ictx.fill();
+                ictx.restore();
+                ictx.save();
+                ictx.strokeStyle = `rgba(255,255,255,${0.58 + f.beat * 0.18})`;
+                ictx.lineWidth = 1.5;
+                ictx.beginPath();
+                trace(ictx, s.top, true);
+                ictx.stroke();
+                ictx.restore();
+                ictx.save();
+                ictx.strokeStyle = `rgba(125,230,255,${0.34 + f.high * 0.35})`;
+                ictx.lineWidth = 1.15;
+                ictx.beginPath();
+                trace(ictx, s.bottom, true);
+                ictx.stroke();
+                ictx.restore();
+            }
+
+            function drawAnalysisFrame() {
+                const w = refs.analysis.getBoundingClientRect().width;
+                const h = refs.analysis.getBoundingClientRect().height;
+                const inset = 12;
+                const pw = w - inset * 2;
+                const ph = h - inset * 2;
+                const maxOnset = Math.max(Number(refs.beatSensitivity.value) * 1.8, 0.12);
+                actx.clearRect(0, 0, w, h);
+                actx.save();
+                actx.strokeStyle = 'rgba(255,255,255,.06)';
+                actx.lineWidth = 1;
+                for (let r = 0; r < 4; r += 1) {
+                    const y = inset + (ph / 3) * r;
+                    actx.beginPath();
+                    actx.moveTo(inset, y);
+                    actx.lineTo(w - inset, y);
+                    actx.stroke();
+                }
+                for (let c = 0; c < 6; c += 1) {
+                    const x = inset + (pw / 5) * c;
+                    actx.beginPath();
+                    actx.moveTo(x, inset);
+                    actx.lineTo(x, h - inset);
+                    actx.stroke();
+                }
+                actx.restore();
+                [{ v: history.low, c: '#89f0c7', s: 1 }, { v: history.mid, c: '#7de6ff', s: 1 }, { v: history.high, c: '#ffb07d', s: 1 }, { v: history.onset, c: 'rgba(255,255,255,.84)', s: 1 / maxOnset }].forEach((item) => {
+                    actx.save();
+                    actx.strokeStyle = item.c;
+                    actx.lineWidth = item.v === history.onset ? 1.1 : 1.8;
+                    actx.beginPath();
+                    item.v.forEach((value, i) => {
+                        const x = inset + pw * i / (item.v.length - 1);
+                        const y = inset + ph - clamp(value * item.s, 0, 1) * ph;
+                        if (i === 0) actx.moveTo(x, y);
+                        else actx.lineTo(x, y);
+                    });
+                    actx.stroke();
+                    actx.restore();
+                });
+            }
+
+            function updateMetrics(f) {
+                refs.lowValue.textContent = f.low.toFixed(2);
+                refs.midValue.textContent = f.mid.toFixed(2);
+                refs.highValue.textContent = f.high.toFixed(2);
+                refs.onsetValue.textContent = f.onset.toFixed(2);
+                refs.beatLevel.textContent = f.beat.toFixed(2);
+                refs.beatText.textContent = f.beat > 0.55 ? 'Triggered' : (state.mode === 'idle' ? 'Idle' : 'Tracking');
+                if (f.beat > 0.55) {
+                    refs.beatDot.style.background = 'var(--accent)';
+                    refs.beatDot.style.transform = 'scale(1.3)';
+                    refs.beatDot.style.boxShadow = '0 0 14px rgba(255,159,103,.88)';
+                } else {
+                    refs.beatDot.style.background = 'rgba(255,255,255,.2)';
+                    refs.beatDot.style.transform = 'scale(1)';
+                    refs.beatDot.style.boxShadow = '0 0 0 rgba(255,159,103,0)';
+                }
+            }
+
+            function frame(now) {
+                syncCanvas(refs.island, ictx);
+                syncCanvas(refs.analysis, actx);
+                const dt = clamp((now - state.lastFrame) / 1000, 1 / 240, 0.08);
+                state.lastFrame = now;
+                const f = readFeatures(now);
+                const s = shape(f, dt);
+                updateMetrics(f);
+                drawIslandFrame(s, f);
+                drawAnalysisFrame();
+                window.requestAnimationFrame(frame);
+            }
+
+            refs.demoBtn.addEventListener('click', startDemo);
+            refs.stopBtn.addEventListener('click', () => stopPlayback(false));
+            refs.audioFile.addEventListener('change', (e) => {
+                const [file] = e.target.files || [];
+                if (file) startFile(file);
+            });
+            refs.audio.addEventListener('ended', () => stopPlayback(false));
+            [refs.beatSensitivity, refs.fluid, refs.edge, refs.mirror].forEach((el) => el.addEventListener('input', updateSliders));
+            window.addEventListener('resize', () => {
+                syncCanvas(refs.island, ictx);
+                syncCanvas(refs.analysis, actx);
+            });
+
+            updateSliders();
+            syncCanvas(refs.island, ictx);
+            syncCanvas(refs.analysis, actx);
+            setStatus('待机呼吸中', '画面会保持轻微呼吸，启动演示或选择本地音频后会切换到节拍驱动模式。', 'warn');
+            window.requestAnimationFrame(frame);
+        });
+    </script>
+</body>
+</html>
